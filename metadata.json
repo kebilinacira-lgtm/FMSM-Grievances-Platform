@@ -1,0 +1,6 @@
+{
+  "name": "بوابة الانشغالات - كلية الرياضيات وعلوم المادة",
+  "description": "النظام الرقمي الآمن لإدارة واستقبال انشغالات الطلبة والموظفين والأساتذة بوزارة التعليم العالي والبحث العلمي - جامعة ورقلة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

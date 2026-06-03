@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "Ticket": {
+      "title": "Ticket",
+      "description": "انشغال أو تذكرة مقدمة من طالب أو أستاذ أو موظف لعمادة الكلية",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "الرقم التعريفي الفريد للتذكرة المنشأ من جهة الخادم"
+        },
+        "category": {
+          "type": "string",
+          "description": "الوصف العربي لدور المستخدم مقدم الطلب"
+        },
+        "roleCode": {
+          "type": "string",
+          "enum": ["under", "post", "staff", "employee", "other"],
+          "description": "الكود الخاص بالدور الأكاديمي للمستخدم"
+        },
+        "userName": {
+          "type": "string",
+          "description": "الاسم الكامل للمستخدم أو مجهول الهوية"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "البريد الإلكتروني المدخل للتواصل"
+        },
+        "rank": {
+          "type": "string",
+          "description": "الرتبة الأكاديمية أو المهنية للأساتذة والموظفين"
+        },
+        "requestType": {
+          "type": "string",
+          "enum": ["شكوى", "اقتراح", "استفسار", "طعن رسمي", "تقرير إداري"],
+          "description": "نوع الطلب أو المقصد منه"
+        },
+        "department": {
+          "type": "string",
+          "enum": ["math", "chem", "phys", "admin_central", "deanStudy", "deanPost", "deanMain", "adminGS"],
+          "description": "الجهة أو القسم الإداري المقصود بالطلب"
+        },
+        "message": {
+          "type": "string",
+          "description": "تفاصيل الرسالة أو الانشغال"
+        },
+        "isAnonymous": {
+          "type": "boolean",
+          "description": "هل يريد المستخدم إخفاء هويته ومعلوماته الشخصية"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "تاريخ ووقت إنشاء الطلب"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "in_progress", "resolved", "closed"],
+          "description": "حالة معالجة التذكرة"
+        },
+        "attachment": {
+          "type": "object",
+          "description": "الملف المرفق قانونياً المصاحب للطلب"
+        },
+        "adminNotes": {
+          "type": "string",
+          "description": "ملاحظات إدارية وقرار الرد على التذكرة"
+        },
+        "routedToEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "عنوان البريد الإلكتروني الآمن للمسؤول الذي أحيل إليه الطلب"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "تاريخ تعديل حالة التذكرة أو إضافة رد"
+        }
+      },
+      "required": ["id", "category", "roleCode", "userName", "userEmail", "requestType", "department", "message", "isAnonymous", "createdAt", "status"]
+    }
+  },
+  "firestore": {
+    "tickets/{ticketId}": {
+      "schema": "Ticket",
+      "description": "قائمة الانشغالات والتذاكر المسجلة في الكلية"
+    }
+  }
+}

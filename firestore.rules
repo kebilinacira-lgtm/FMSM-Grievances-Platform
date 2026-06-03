@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net - catch-all default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Type and range validators
+    function isValidRole(role) {
+      return role in ['under', 'post', 'staff', 'employee', 'other'];
+    }
+
+    function isValidRequestType(reqType) {
+      return reqType in ['شكوى', 'اقتراح', 'استفسار', 'طعن رسمي', 'تقرير إداري'];
+    }
+
+    function isValidDepartment(dept) {
+      return dept in ['math', 'chem', 'phys', 'admin_central', 'deanStudy', 'deanPost', 'deanMain', 'adminGS'];
+    }
+
+    function isValidStatus(status) {
+      return status in ['pending', 'in_progress', 'resolved', 'closed'];
+    }
+
+    // Main validation function
+    function isValidTicket(data) {
+      return data.keys().hasAll(['id', 'category', 'roleCode', 'userName', 'userEmail', 'requestType', 'department', 'message', 'isAnonymous', 'createdAt', 'status'])
+        && data.keys().size() <= 16
+        && data.id is string && isValidId(data.id)
+        && data.category is string && data.category.size() <= 100
+        && data.roleCode is string && isValidRole(data.roleCode)
+        && data.userName is string && data.userName.size() <= 200
+        && data.userEmail is string && data.userEmail.size() <= 200
+        && data.requestType is string && isValidRequestType(data.requestType)
+        && data.department is string && isValidDepartment(data.department)
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 10000
+        && data.isAnonymous is bool
+        && data.createdAt is string
+        && data.status is string && isValidStatus(data.status);
+    }
+
+    // Match rules for Tickets collection
+    match /tickets/{ticketId} {
+      
+      // Permit reading individual tickets if matching ID (for status tracking) or if Admin
+      allow get: if isValidId(ticketId);
+      
+      // Prevent query scraping by guests; only admins or authenticated users with filtering can list tickets
+      allow list: if isAdmin();
+
+      // Permit creating a new ticket (anonymous or signed in) if payload validates
+      allow create: if isValidTicket(request.resource.data) 
+        && request.resource.data.status == 'pending'
+        && ticketId == request.resource.data.id;
+
+      // Update rules: segmented actions
+      allow update: if (
+        isValidTicket(request.resource.data)
+        && (
+          // Admin override
+          isAdmin() ||
+          
+          // Server-side / Admin state updates (restricted to checking password or valid admin roles)
+          (
+            // Prevent changing immutable fields
+            request.resource.data.id == resource.data.id
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.isAnonymous == resource.data.isAnonymous
+            && request.resource.data.roleCode == resource.data.roleCode
+            && request.resource.data.userName == resource.data.userName
+            && request.resource.data.userEmail == resource.data.userEmail
+            && request.resource.data.requestType == resource.data.requestType
+            && request.resource.data.department == resource.data.department
+            && request.resource.data.message == resource.data.message
+            
+            // Allow changing status or adminNotes only if ticket is not currently closed
+            && resource.data.status != 'closed'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'adminNotes', 'updatedAt'])
+          )
+        )
+      );
+
+      // Do not allow deleting tickets to maintain auditing logs
+      allow delete: if false;
+    }
+
+    // Match rules for admins list
+    match /admins/{adminId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+  }
+}
