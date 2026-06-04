@@ -307,21 +307,40 @@ export default function App() {
   };
 
   // Local administrative authentication check
-  const handleAdminAuthSubmit = (e: React.FormEvent) => {
+  const handleAdminAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (adminPassword === "admin123") {
-      setIsAdminAuthenticated(true);
-      setBackendError(null);
-      fetchAdminTickets();
-    } else {
-      setBackendError("الرمز المرجعي للإدارة غير صحيح! يرجى إدخال رمز صحيح.");
+    setBackendError(null);
+    try {
+      const response = await fetch("/api/admin/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: adminPassword })
+      });
+      const data = await response.json();
+      if (response.ok && data.success) {
+        setIsAdminAuthenticated(true);
+        setBackendError(null);
+        fetchAdminTickets(adminPassword);
+      } else {
+        setBackendError(data.error || "الرمز المرجعي للإدارة غير صحيح! يرجى إدخال رمز صحيح.");
+      }
+    } catch (err: any) {
+      setBackendError("فشل الاتصال بالخادم للتحقق من الرمز السري.");
     }
   };
 
   // Admin: Fetch all historical database records
-  const fetchAdminTickets = () => {
-    fetch("/api/admin/tickets")
-      .then((res) => res.json())
+  const fetchAdminTickets = (pwd?: string) => {
+    const activePwd = pwd || adminPassword;
+    fetch("/api/admin/tickets", {
+      headers: {
+        "x-admin-password": activePwd
+      }
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("تعذر جلب التذاكر: رمز المرور خاطئ");
+        return res.json();
+      })
       .then((data) => {
         if (Array.isArray(data)) {
           // Sort by newest first
@@ -333,14 +352,21 @@ export default function App() {
 
   // Admin: Load full metadata and file attached to specific ticket
   const viewTicketFullDetails = (id: string) => {
-    fetch(`/api/admin/tickets/${id}`)
-      .then(res => res.json())
+    fetch(`/api/admin/tickets/${id}`, {
+      headers: {
+        "x-admin-password": adminPassword
+      }
+    })
+      .then(res => {
+        if (!res.ok) throw new Error("فشل جلب تفاصيل التذكرة المطلوبة");
+        return res.json();
+      })
       .then(data => {
         setSelectedTicket(data);
         setAdminNotesText(data.adminNotes || "");
       })
       .catch(err => {
-        alert("فشل جلب تفاصيل التذكرة المطلوبة");
+        alert("فشل جلب تفاصيل التذكرة المطلوبة: تأكد من رمز لوحة التحكم.");
       });
   };
 
@@ -351,7 +377,10 @@ export default function App() {
     try {
       const response = await fetch(`/api/admin/tickets/${selectedTicket.id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "x-admin-password": adminPassword
+        },
         body: JSON.stringify({
           status: newStatus,
           adminNotes: adminNotesText
@@ -528,7 +557,7 @@ export default function App() {
 
               <form onSubmit={handleAdminAuthSubmit} className="space-y-4">
                 <div className="text-right">
-                  <label className="block text-xs font-bold text-slate-600 mb-2">الرمز السري للإدارة (الافتراضي: admin123)</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-2">الرمز السري للإدارة</label>
                   <input 
                     type="password" 
                     placeholder="رمز الموظف المعتمد..." 
