@@ -360,9 +360,26 @@ app.post("/api/tickets", async (req, res) => {
   }
 });
 
-// 3. View submitted tickets (Admin Dashboard fetch database)
+// 3. Admin Verification and Security Middleware Helper
+const getAdminPassword = () => process.env.ADMIN_PASSWORD || "admin123";
+
+app.post("/api/admin/verify", (req, res) => {
+  const { password } = req.body;
+  if (password === getAdminPassword()) {
+    res.json({ success: true });
+  } else {
+    res.status(401).json({ error: "الرمز السري للإدارة غير صحيح! يرجى إدخال الركن الصحيح." });
+  }
+});
+
+// 4. View submitted tickets (Admin Dashboard fetch database)
 app.get("/api/admin/tickets", async (req, res) => {
   try {
+    const passwordHeader = req.headers["x-admin-password"];
+    if (passwordHeader !== getAdminPassword()) {
+      return res.status(401).json({ error: "غير مصرح لك بالوصول: الرمز السري خاطئ أو غير موجود." });
+    }
+
     let querySnapshot;
     try {
       querySnapshot = await getDocs(collection(db, "tickets"));
@@ -387,9 +404,14 @@ app.get("/api/admin/tickets", async (req, res) => {
   }
 });
 
-// 4. Download / View specific ticket with full base64 payload
+// 5. Download / View specific ticket with full base64 payload
 app.get("/api/admin/tickets/:id", async (req, res) => {
   try {
+    const passwordHeader = req.headers["x-admin-password"];
+    if (passwordHeader !== getAdminPassword()) {
+      return res.status(401).json({ error: "غير مصرح لك بالوصول: الرمز السري خاطئ أو غير موجود." });
+    }
+
     const { id } = req.params;
     let docSnap;
     try {
@@ -407,9 +429,14 @@ app.get("/api/admin/tickets/:id", async (req, res) => {
   }
 });
 
-// 5. Update Ticket Status or Admin Notes (State locking and terminal status handling)
+// 6. Update Ticket Status or Admin Notes (State locking and terminal status handling)
 app.put("/api/admin/tickets/:id", async (req, res) => {
   try {
+    const passwordHeader = req.headers["x-admin-password"];
+    if (passwordHeader !== getAdminPassword()) {
+      return res.status(401).json({ error: "غير مصرح لك بالوصول: الرمز السري خاطئ أو غير موجود." });
+    }
+
     const { id } = req.params;
     const { status, adminNotes } = req.body;
 
